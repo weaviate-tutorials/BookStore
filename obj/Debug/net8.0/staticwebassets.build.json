@@ -1,0 +1,39 @@
+{
+  "Version": 1,
+  "Hash": "T5P/aNv1CgdO7KyedwLPJy6iolwIPrcuT1HpFG8Ym5c=",
+  "Source": "WeaviateBookstore",
+  "BasePath": "_content/WeaviateBookstore",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "WeaviateBookstore/wwwroot",
+      "Source": "WeaviateBookstore",
+      "ContentRoot": "/Users/ivandespot/dev/BookStore/wwwroot/",
+      "BasePath": "_content/WeaviateBookstore",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": [
+    {
+      "Identity": "/Users/ivandespot/dev/BookStore/wwwroot/css/site.css",
+      "SourceId": "WeaviateBookstore",
+      "SourceType": "Discovered",
+      "ContentRoot": "/Users/ivandespot/dev/BookStore/wwwroot/",
+      "BasePath": "_content/WeaviateBookstore",
+      "RelativePath": "css/site.css",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/css/site.css"
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Weaviate Bookstore Wizard";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+    <div class="container">
+        <h1>Weaviate Bookstore</h1>
+        <p class="subtitle">A wizard-based interface to integrate with Weaviate Vector Database</p>
+
+        <div class="wizard">
+            <!-- Step 1: Connection & Configuration -->
+            <div class="step active" id="step1">
+                <div class="step-header" onclick="toggleStep('step1')">
+                    <span class="step-number">1</span>
+                    <span class="step-title">Connection & Configuration</span>
+                    <span class="step-status" id="step1-status"></span>
+                </div>
+                <div class="step-content">
+                    <div class="form-group">
+                        <label>Weaviate URL:</label>
+                        <input type="text" id="weaviateUrl" placeholder="localhost:8080 or my-cluster.weaviate.cloud" value="http://localhost:8080" />
+                        <small class="hint">Examples: localhost:8080, my-cluster.weaviate.cloud, https://my-cluster.weaviate.cloud<br>
+                        Scheme (http:// or https://) is optional - defaults to https:// if not specified</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Weaviate API Key (optional for localhost):</label>
+                        <input type="password" id="weaviateApiKey" placeholder="Leave empty for localhost without auth" />
+                    </div>
+                    <div class="form-group">
+                        <label>Additional Headers (Optional):</label>
+                        <div id="headers-container">
+                            <div class="header-row">
+                                <input type="text" class="header-key" placeholder="X-OpenAI-Api-Key" value="X-OpenAI-Api-Key" />
+                                <input type="password" class="header-value" placeholder="Header Value" />
+                                <button type="button" class="btn-small" onclick="removeHeader(this)">Remove</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-secondary" onclick="addHeader()">Add Header</button>
+                    </div>
+                    <button class="btn-primary" onclick="testConnection()">Connect & Test</button>
+                    <div class="message" id="step1-message"></div>
+                </div>
+            </div>
+
+            <!-- Step 2: Schema Creation -->
+            <div class="step disabled" id="step2">
+                <div class="step-header" onclick="toggleStep('step2')">
+                    <span class="step-number">2</span>
+                    <span class="step-title">Schema Creation</span>
+                    <span class="step-status" id="step2-status"></span>
+                </div>
+                <div class="step-content">
+                    <p>Create the <strong>Book</strong> collection in Weaviate with the following schema:</p>
+                    <ul>
+                        <li>bookID (int)</li>
+                        <li>title (text, vectorized)</li>
+                        <li>authors (text, vectorized)</li>
+                        <li>averageRating (number)</li>
+                        <li>isbn, isbn13 (text)</li>
+                        <li>languageCode (text)</li>
+                        <li>numPages, ratingsCount, textReviewsCount (int)</li>
+                        <li>publicationDate (text)</li>
+                        <li>publisher (text, vectorized)</li>
+                    </ul>
+                    <button class="btn-primary" onclick="createCollection()">Create Book Collection</button>
+                    <div class="message" id="step2-message"></div>
+                </div>
+            </div>
+
+            <!-- Step 3: Data Import -->
+            <div class="step disabled" id="step3">
+                <div class="step-header" onclick="toggleStep('step3')">
+                    <span class="step-number">3</span>
+                    <span class="step-title">Data Import</span>
+                    <span class="step-status" id="step3-status"></span>
+                </div>
+                <div class="step-content">
+                    <p>Import book data from <code>books.csv</code> file.</p>
+                    <p class="info">Only the top 100 rows will be imported.</p>
+                    <button class="btn-primary" onclick="importData()">Import Data</button>
+                    <div class="message" id="step3-message"></div>
+                </div>
+            </div>
+
+            <!-- Step 4: Search -->
+            <div class="step disabled" id="step4">
+                <div class="step-header" onclick="toggleStep('step4')">
+                    <span class="step-number">4</span>
+                    <span class="step-title">Search</span>
+                    <span class="step-status" id="step4-status"></span>
+                </div>
+                <div class="step-content">
+                    <div class="form-group">
+                        <label>Search Query:</label>
+                        <input type="text" id="searchQuery" placeholder="Enter your search query" value="fantasy adventure" />
+                    </div>
+                    <div class="form-group">
+                        <label>Search Mode:</label>
+                        <div class="tabs">
+                            <button class="tab active" onclick="setSearchMode('similarity')">Similarity</button>
+                            <button class="tab" onclick="setSearchMode('keyword')">Keyword</button>
+                            <button class="tab" onclick="setSearchMode('hybrid')">Hybrid</button>
+                            <button class="tab" onclick="setSearchMode('generative')">Generative (RAG)</button>
+                        </div>
+                    </div>
+                    <button class="btn-primary" onclick="performSearch()">Search</button>
+                    <div class="message" id="step4-message"></div>
+                    <div id="search-results"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSearchMode = 'similarity';
+
+        function toggleStep(stepId) {
+            const step = document.getElementById(stepId);
+            if (!step.classList.contains('disabled')) {
+                step.classList.toggle('active');
+            }
+        }
+
+        function enableStep(stepId) {
+            const step = document.getElementById(stepId);
+            step.classList.remove('disabled');
+            step.classList.add('active');
+        }
+
+        function setStepSuccess(stepId, message) {
+            const status = document.getElementById(`${stepId}-status`);
+            status.textContent = '✓';
+            status.className = 'step-status success';
+            const msg = document.getElementById(`${stepId}-message`);
+            msg.textContent = message;
+            msg.className = 'message success';
+        }
+
+        function setStepError(stepId, message) {
+            const msg = document.getElementById(`${stepId}-message`);
+            msg.textContent = message;
+            msg.className = 'message error';
+        }
+
+        function addHeader() {
+            const container = document.getElementById('headers-container');
+            const row = document.createElement('div');
+            row.className = 'header-row';
+            row.innerHTML = `
+                <input type="text" class="header-key" placeholder="Header Name" />
+                <input type="password" class="header-value" placeholder="Header Value" />
+                <button type="button" class="btn-small" onclick="removeHeader(this)">Remove</button>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeHeader(btn) {
+            btn.parentElement.remove();
+        }
+
+        function getHeaders() {
+            const headers = {};
+            document.querySelectorAll('.header-row').forEach(row => {
+                const key = row.querySelector('.header-key').value.trim();
+                const value = row.querySelector('.header-value').value.trim();
+                if (key && value) {
+                    headers[key] = value;
+                }
+            });
+            return headers;
+        }
+
+        async function testConnection() {
+            const url = document.getElementById('weaviateUrl').value;
+            const apiKey = document.getElementById('weaviateApiKey').value;
+            const headers = getHeaders();
+
+            if (!url) {
+                setStepError('step1', 'Please enter Weaviate URL');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/weaviate/connect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        weaviateUrl: url,
+                        weaviateApiKey: apiKey,
+                        additionalHeaders: headers
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    setStepSuccess('step1', data.message);
+                    enableStep('step2');
+                } else {
+                    setStepError('step1', data.error || 'Connection failed');
+                }
+            } catch (error) {
+                setStepError('step1', 'Error: ' + error.message);
+            }
+        }
+
+        async function createCollection() {
+            try {
+                const response = await fetch('/api/weaviate/create-collection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    setStepSuccess('step2', data.message);
+                    enableStep('step3');
+                } else {
+                    setStepError('step2', data.error || 'Failed to create collection');
+                }
+            } catch (error) {
+                setStepError('step2', 'Error: ' + error.message);
+            }
+        }
+
+        async function importData() {
+            try {
+                const response = await fetch('/api/weaviate/import-data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    setStepSuccess('step3', data.message);
+                    enableStep('step4');
+                } else {
+                    setStepError('step3', data.error || 'Failed to import data');
+                }
+            } catch (error) {
+                setStepError('step3', 'Error: ' + error.message);
+            }
+        }
+
+        function setSearchMode(mode) {
+            currentSearchMode = mode;
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        async function performSearch() {
+            const query = document.getElementById('searchQuery').value;
+            if (!query) {
+                setStepError('step4', 'Please enter a search query');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/weaviate/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        mode: currentSearchMode,
+                        limit: 10
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayResults(data.results);
+                    setStepSuccess('step4', `Found ${data.results.length} results`);
+                } else {
+                    setStepError('step4', data.error || 'Search failed');
+                }
+            } catch (error) {
+                setStepError('step4', 'Error: ' + error.message);
+            }
+        }
+
+        function displayResults(results) {
+            const container = document.getElementById('search-results');
+            if (results.length === 0) {
+                container.innerHTML = '<p class="no-results">No results found</p>';
+                return;
+            }
+
+            let html = '<div class="results-container">';
+            results.forEach(book => {
+                html += `
+                    <div class="result-card">
+                        <h3>${escapeHtml(book.title)}</h3>
+                        <p class="author">by ${escapeHtml(book.authors)}</p>
+                        <p class="rating">Rating: ${book.averageRating.toFixed(2)} ⭐</p>
+                        <p class="publisher">Publisher: ${escapeHtml(book.publisher)}</p>
+                        ${book.score !== null && book.score !== undefined ? `<p class="score">Score: ${book.score.toFixed(3)}</p>` : ''}
+                        ${book.distance !== null && book.distance !== undefined ? `<p class="distance">Distance: ${book.distance.toFixed(3)}</p>` : ''}
+                        ${book.generatedSummary ? `<p class="summary"><strong>AI Summary:</strong> ${escapeHtml(book.generatedSummary)}</p>` : ''}
+                    </div>
+                `;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
