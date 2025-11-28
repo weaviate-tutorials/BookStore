@@ -181,16 +181,27 @@
         }
 
         async function testConnection() {
+            console.log('testConnection called');
             const url = document.getElementById('weaviateUrl').value;
             const apiKey = document.getElementById('weaviateApiKey').value;
             const headers = getHeaders();
+
+            console.log('URL:', url);
+            console.log('API Key:', apiKey ? 'Provided' : 'Empty');
+            console.log('Headers:', headers);
 
             if (!url) {
                 setStepError('step1', 'Please enter Weaviate URL');
                 return;
             }
 
+            // Show loading state
+            const msg = document.getElementById('step1-message');
+            msg.textContent = 'Connecting...';
+            msg.className = 'message info';
+
             try {
+                console.log('Sending request to /api/weaviate/connect');
                 const response = await fetch('/api/weaviate/connect', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -201,7 +212,12 @@
                     })
                 });
 
+                console.log('Response status:', response.status);
+                console.log('Response ok:', response.ok);
+
                 const data = await response.json();
+                console.log('Response data:', data);
+
                 if (data.success) {
                     setStepSuccess('step1', data.message);
                     enableStep('step2');
@@ -209,6 +225,7 @@
                     setStepError('step1', data.error || 'Connection failed');
                 }
             } catch (error) {
+                console.error('Connection error:', error);
                 setStepError('step1', 'Error: ' + error.message);
             }
         }

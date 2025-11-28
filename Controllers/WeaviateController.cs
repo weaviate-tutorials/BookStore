@@ -21,14 +21,33 @@ public class WeaviateController : ControllerBase
     [HttpPost("connect")]
     public async Task<IActionResult> Connect([FromBody] ConnectionConfig config)
     {
+        Console.WriteLine("=== Connect API Called ===");
+        Console.WriteLine($"URL: {config?.WeaviateUrl}");
+        Console.WriteLine($"API Key: {(string.IsNullOrEmpty(config?.WeaviateApiKey) ? "Empty" : "Provided")}");
+        Console.WriteLine($"Headers: {config?.AdditionalHeaders?.Count ?? 0}");
+
         try
         {
+            if (config == null)
+            {
+                return BadRequest(new { error = "Configuration is null" });
+            }
+
+            if (string.IsNullOrWhiteSpace(config.WeaviateUrl))
+            {
+                return BadRequest(new { error = "Weaviate URL is required" });
+            }
+
+            Console.WriteLine("Creating client...");
             var client = _weaviateService.CreateClient(config);
+
+            Console.WriteLine("Testing connection...");
             var isReady = await _weaviateService.TestConnection(client);
+            Console.WriteLine($"Connection ready: {isReady}");
 
             if (!isReady)
             {
-                return BadRequest(new { error = "Could not connect to Weaviate instance" });
+                return BadRequest(new { error = "Could not connect to Weaviate instance. Please check URL and API key." });
             }
 
             // Store client in session
@@ -39,10 +58,13 @@ public class WeaviateController : ControllerBase
             // Store config in session for later use
             HttpContext.Session.SetString("WeaviateConfig", JsonSerializer.Serialize(config));
 
+            Console.WriteLine("Connection successful!");
             return Ok(new { success = true, sessionId, message = "Connected successfully" });
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"ERROR: {ex.Message}");
+            Console.WriteLine($"Stack trace: {ex.StackTrace}");
             return BadRequest(new { error = ex.Message });
         }
     }

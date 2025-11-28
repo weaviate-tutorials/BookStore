@@ -22,8 +22,15 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error");
     app.UseHsts();
 }
+else
+{
+    // In development, don't redirect to HTTPS
+    app.UseDeveloperExceptionPage();
+}
 
-app.UseHttpsRedirection();
+// Comment out HTTPS redirect for local development
+// app.UseHttpsRedirection();
+
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
